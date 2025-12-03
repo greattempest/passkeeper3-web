@@ -33,13 +33,10 @@ const state = reactive({
 })
 
 var encryptor = new JSEncrypt()  // 创建加密对象实例
-//之前生成的公钥，复制的时候要小心不要有空格(此处把密钥省略了，自己写的时候可把自己生成的公钥粘到对应位置)
 var pubKey = 'MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCRSIlpm5fnsYmub7cgDbj7HJ2CQy38T7uq+XXkGRztSe5d/d9DGGtHfBYuAeOUFTAvWdZ+bl78+94szbdFLHoKUF/LIdIjgr1o8b7Mq1L5AFgKehsCnuDvr6ymLy6HrCF5oDvVFNsFx6Qc44+NHlXVvLKJcVAwYvBfeeYqLRIREQIDAQAB'
 encryptor.setPublicKey(pubKey)//设置公钥
-//var rsaPassWord = encryptor.encrypt('要加密的内容')  // 对内容进行加密
 
 const login = () => {
-  // message.info(state.username);
   return request({
     url: '/apis/login/getlogin',
     method: 'POST',
