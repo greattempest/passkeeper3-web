@@ -1,5 +1,10 @@
 <template>
-  <div style="width: 100%;text-align:center">
+  <div class="container" style="width:90vw;">
+    <div style="text-align:left">
+      <a-button style="height:50px;width:150px;text-align: left;" class="button" @click="logOut()">
+        登出
+      </a-button>
+    </div>
     <div style="margin-bottom: 16px;text-align:right">
       <a-button type="primary" :loading="loading" @click="addItem()">
         新增
@@ -11,7 +16,7 @@
           @search="refresh()" />
       </div>
       <a-table ref="table" :data-source="dataSource" :key="tableKey" :loading="loading" :columns="columns"
-        style="width: 100% " :scroll="{ x: 1100, y: 350 }">
+        style="width: 100% " :pagination="pagination" :row-key="record => record.id" :rowClassName="rowClassName">
         <template v-slot:action>
         </template>
       </a-table>
@@ -137,7 +142,7 @@
         </a-col>
         <a-col :span="16">
           <a-input v-model:value="userKey" />
-          <a-button @click="decode(item.id)">解密</a-button>
+          <a-button v-if="!isEdit" @click="decode(item.id)">解密</a-button>
         </a-col>
       </a-row>
       <a-row>
@@ -156,10 +161,12 @@ import { message } from 'ant-design-vue'
 import request from '@/utils/request'
 import { h, ref } from "vue";
 import moment from "moment";
+import storage from '@/router/storage'
 
 const loading = false;
 const tableKey = '';
 const isEdit = ref(false);
+const isNew = ref(false);
 const detailModel = ref(false);
 const confirmLoading = ref(false);
 const modalTitle = ref('详情')
@@ -179,7 +186,10 @@ const pagination = ref({
   // 每页数
   pageSize: 10,
   // 总条数
-  total: 0,
+  total: 10,
+  showTotal: (total, range) => `${range[0]}-${range[1]} 共 ${total} 条`,
+  onShowSizeChange: (current, size) => { pagination.value.pageSize = size; current = 1; },
+  onChange: (page) => { pagination.value.current = page; }
 });
 
 const columns = [
@@ -211,19 +221,22 @@ const columns = [
   {
     title: '操作',
     key: 'action',
+    width: 250,
     // slots: { customRender: 'action' },
     customRender: ({ text, record, index }) => {
       // console.log(text, record, index)
       // return record.tgender === 0 ? '男' : '女'
       // return <span><a @click=detail( 'record.id' )>详情</a></span >;
-      return h('div', [h("button", { onClick: () => detail(record, false), class: "button" }, "详情")
-        , ' ', h("button", { onClick: () => detail(record, true), class: "button" }, "修改")
-        , ' ', h("button", { onClick: () => del(record.id), class: "button" }, "删除")]);
+      return h('div', [h('button', { onClick: () => detail(record, false), class: 'button-52' }, "详情")
+        , ' ', h("button", { onClick: () => detail(record, true), class: "button-53" }, "修改")
+        , ' ', h("button", { onClick: () => del(record.id), class: "button-54" }, "删除")]);
     },
   }
 ];
 
 const detail = (record, edit) => {
+  isNew.value = false;
+
   if (edit === true) {
     isEdit.value = true;
     modalTitle.value = '修改';
@@ -239,6 +252,7 @@ const detail = (record, edit) => {
 }
 const addItem = () => {
   isEdit.value = true;
+  isNew.value = true;
   modalTitle.value = '新增';
 
   item.value = {};
@@ -266,6 +280,25 @@ const del = (id) => {
 }
 
 const save = () => {
+  if (item.value.businame === undefined || item.value.businame === '') {
+    message.warning('商户名称不能为空');
+    return null;
+  }
+  if (item.value.objid === undefined || item.value.objid === '') {
+    message.warning('用户名不能为空');
+    return null;
+  }
+  if (isNew.value === true && (decodedpass.value === undefined || decodedpass.value === '')) {
+    message.warning('密码不能为空');
+    return null;
+  }
+  if (isNew.value === true && (userKey.value === undefined || userKey.value === '')) {
+    message.warning('密钥不能为空');
+    return null;
+  } else if ((decodedpass.value !== undefined && decodedpass.value !== '') && (userKey.value === undefined || userKey.value === '')) {
+    message.warning('密钥不能为空2');
+    return null;
+  }
   if (confirm('确定保存吗？')) {
     let data = {
       "item": JSON.stringify(item.value),
@@ -326,7 +359,7 @@ const handleOk = () => {
     confirmLoading.value = false;
 
   }
-};
+}
 const refresh = () => {
   // message.info(state.username);
   try {
@@ -345,8 +378,37 @@ const refresh = () => {
       }
     });
   } catch (res_1) { message.info(res_1) }
+}
+
+const logOut = () => {
+  if (confirm('确定退出登录吗？')) {
+    try {
+      request({
+        url: '/apis/login/logout',
+        method: 'POST',
+        data: {}
+      }).then(res => {
+        console.log("logoutres", res)
+        if (res.code === 0) {
+          storage.remove('token');
+          message.info('退出成功')
+          setTimeout(() => {
+            window.location.reload();
+          }, 1000);
+        }
+      });
+    } catch (res_1) { message.info(res_1) }
+  }
 };
 //query()
+
+const rowClassName = (record, index) => {
+  if (index % 2 === 1) {
+    return "default-row double-row";
+  }
+  return "default-row";
+}
+
 
 export default {
   data() {
@@ -357,6 +419,7 @@ export default {
       tableKey,
       loading,
       isEdit,
+      isNew,
       detailModel,
       confirmLoading,
       modalTitle,
@@ -370,7 +433,9 @@ export default {
       save,
       addItem,
       refresh,
-      searchText
+      logOut,
+      rowClassName,
+      searchText,
     };
   },
   mounted() {
@@ -399,32 +464,148 @@ export default {
 };
 </script>
 <style>
-::v-deep .ant-table {
-  width: 800px !important;
+.ant-table-body {
+  overflow: auto !important;
 
-  .ant-table-body {
-    overflow: auto !important;
-
-    th,
-    tr,
-    td {
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      word-break: break-word;
-      overflow: hidden;
-    }
+  th,
+  tr,
+  td {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    word-break: break-word;
+    overflow: hidden;
   }
 
-  .ant-table-tbody {
 
-    th,
-    tr,
-    td {
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      word-break: break-word;
-      overflow: hidden;
-    }
+}
+
+
+HTML CSS Result Skip Results Iframe EDIT ON #circle-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+}
+
+.btn-container {
+  position: relative;
+}
+
+.button {
+  border: 0;
+  border-radius: 50px;
+  color: white;
+  background: #5f55af;
+  padding: 15px 20px 16px 60px;
+  text-transform: uppercase;
+  background: linear-gradient(to right, #f72585 50%, #5f55af 50%);
+  background-size: 200% 100%;
+  background-position: right bottom;
+  transition: all 300ms ease;
+}
+
+
+
+button:hover {
+  background-position: left bottom;
+}
+
+.button-52 {
+  font-family: "Open Sans", sans-serif;
+  font-size: 16px;
+  letter-spacing: 2px;
+  text-decoration: none;
+  text-transform: uppercase;
+  color: #000;
+  cursor: pointer;
+  border: 3px solid;
+  padding: 0.25em 0.5em;
+  box-shadow: 1px 1px 0px 0px, 2px 2px 0px 0px, 3px 3px 0px 0px, 4px 4px 0px 0px, 5px 5px 0px 0px;
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.button-52:active {
+  box-shadow: 0px 0px 0px 0px;
+  top: 5px;
+  left: 5px;
+}
+
+.button-53 {
+  font-family: "Open Sans", sans-serif;
+  font-size: 16px;
+  letter-spacing: 2px;
+  text-decoration: none;
+  text-transform: uppercase;
+  color: #2d34ff;
+  cursor: pointer;
+  border: 3px solid;
+  padding: 0.25em 0.5em;
+  box-shadow: 1px 1px 0px 0px, 2px 2px 0px 0px, 3px 3px 0px 0px, 4px 4px 0px 0px, 5px 5px 0px 0px;
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.button-53:active {
+  box-shadow: 0px 0px 0px 0px;
+  top: 5px;
+  left: 5px;
+}
+
+.button-54 {
+  font-family: "Open Sans", sans-serif;
+  font-size: 16px;
+  letter-spacing: 2px;
+  text-decoration: none;
+  text-transform: uppercase;
+  color: #ffabab;
+  cursor: pointer;
+  border: 3px solid;
+  padding: 0.25em 0.5em;
+  box-shadow: 1px 1px 0px 0px, 2px 2px 0px 0px, 3px 3px 0px 0px, 4px 4px 0px 0px, 5px 5px 0px 0px;
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.button-54:active {
+  box-shadow: 0px 0px 0px 0px;
+  top: 5px;
+  left: 5px;
+}
+
+
+.container {
+  .double-row>td {
+    background-color: rgb(0, 0, 0, 0.25);
+
   }
+
+  .default-row>td.ant-table-cell-row-hover {
+    background-color: rgb(32, 33, 35);
+
+  }
+
+  .ant-table-thead>tr>th {
+    color: rgb(0, 0, 0);
+    background-color: #4dd594;
+    text-align: center;
+  }
+
+
+}
+
+content {
+  flex: 1;
+  /* 自动填充剩余空间 */
+  min-width: 300px;
+  /* 最小宽度限制 */
+  max-width: 1200px;
+  /* 最大宽度限制 */
 }
 </style>

@@ -20,12 +20,14 @@
   </div>
 </template>
 <script setup>
-import { reactive } from 'vue'
+import { onMounted, reactive } from 'vue'
 import { message } from 'ant-design-vue'
 import request from '@/utils/request'
 import router from '@/router/index.js'
 import JSEncrypt from 'jsencrypt'
+import storage from '@/router/storage'
 
+let EXPIRESTIME = 1800 * 1000
 
 const state = reactive({
   username: undefined,
@@ -37,22 +39,38 @@ var pubKey = 'MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCRSIlpm5fnsYmub7cgDbj7HJ2CQy
 encryptor.setPublicKey(pubKey)//设置公钥
 
 const login = () => {
-  return request({
-    url: '/apis/login/getlogin',
-    method: 'POST',
-    data: {
-      username: state.username,
-      password: encryptor.encrypt(state.password)
-    }
-  }).then(function (response) {
-    message.info(response.msg)
-    router.push({ name: 'home' })
-  }).catch(function (response) {
-    //message.info("哈")
-  })
+  try {
+    request({
+      url: '/apis/login/getlogin',
+      method: 'POST',
+      data: {
+        username: state.username,
+        password: encryptor.encrypt(state.password)
+      }
+    }).then(res => {
+      message.info(res.msg)
+      if (res.code === 0) {
+        storage.set('token', res.content)
+        storage.set('tokentime', new Date().getTime())
+        router.push({ name: 'home' })
+      }
+    })
+  } catch (res_1) {
+    message.info("登录出错，请重试")
+  }
 }
 const reset = () => {
   state.username = undefined
   state.password = undefined
 }
+onMounted(() => {
+  let date = new Date().getTime();
+  if (storage.get('token') && (date - storage.get('tokentime') <= EXPIRESTIME)) {
+    // console.log('time', storage.get('tokentime'))
+    router.push({ name: 'home' })
+  } else {
+    storage.remove('token');
+    storage.remove('tokentime');
+  }
+})
 </script>
